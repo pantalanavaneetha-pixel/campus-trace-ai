@@ -161,9 +161,13 @@ export function SubmitReportView({ onSubmitReport }) {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      setCameraNotice('Camera is still warming up — please wait a moment and try again.');
+      return;
+    }
 
-    const rawW = video.videoWidth || 1280;
-    const rawH = video.videoHeight || 720;
+    const rawW = video.videoWidth;
+    const rawH = video.videoHeight;
     const maxW = 1280;
     const scale = rawW > maxW ? maxW / rawW : 1;
     canvas.width = Math.round(rawW * scale);
@@ -248,7 +252,6 @@ export function SubmitReportView({ onSubmitReport }) {
       transition={{ duration: 0.2 }}
       className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
     >
-      {/* Editorial Header */}
       <div className="mb-7">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-[#1E1B4B] border border-indigo-200 mb-2.5">
           <Sparkles className="w-3.5 h-3.5 text-[#0369A1]" />
@@ -264,7 +267,6 @@ export function SubmitReportView({ onSubmitReport }) {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* STEP 1: Photo Capture Zone (Upload Image + Take Live Photo) */}
         <section className="editorial-card rounded-3xl p-6 sm:p-7 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -505,7 +507,6 @@ export function SubmitReportView({ onSubmitReport }) {
           )}
         </section>
 
-        {/* STEP 2: Structured Item Details */}
         <section className="editorial-card rounded-3xl p-6 sm:p-7 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
@@ -522,7 +523,6 @@ export function SubmitReportView({ onSubmitReport }) {
               </div>
             </div>
 
-            {/* Lost vs Found Segmented Pill */}
             <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 self-start sm:self-auto">
               {[
                 { id: 'lost', label: 'I Lost an Item' },
@@ -533,8 +533,9 @@ export function SubmitReportView({ onSubmitReport }) {
                   <button
                     key={mode.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setReportType(mode.id)}
-                    className={`relative px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`relative px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                       active ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -556,7 +557,6 @@ export function SubmitReportView({ onSubmitReport }) {
             </div>
           </div>
 
-          {/* Title & Description */}
           <div className="space-y-4">
             <div>
               <label htmlFor="item-title" className="block text-sm font-semibold text-slate-800 mb-1.5">
@@ -601,7 +601,6 @@ export function SubmitReportView({ onSubmitReport }) {
             </div>
           </div>
 
-          {/* Campus Location & Date/Time */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="campus-loc" className="block text-sm font-semibold text-slate-800 mb-1.5">
@@ -651,7 +650,6 @@ export function SubmitReportView({ onSubmitReport }) {
             </div>
           </div>
 
-          {/* Dedicated Private Security Detail for Found items */}
           <AnimatePresence>
             {reportType === 'found' && (
               <motion.div
@@ -696,7 +694,6 @@ export function SubmitReportView({ onSubmitReport }) {
             </div>
           )}
 
-          {/* Submit Footer */}
           <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs text-slate-500">
               Processed live via Gemini Vision &amp; Spatial-Temporal agents.

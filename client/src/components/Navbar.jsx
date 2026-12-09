@@ -37,7 +37,6 @@ export function Navbar({
   return (
     <header className="sticky top-0 z-40 editorial-glass border-b">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-        {/* Brand */}
         <button
           type="button"
           onClick={() => onSelectTab('feed')}
@@ -56,7 +55,6 @@ export function Navbar({
           </div>
         </button>
 
-        {/* Clean 3-Tab Switcher */}
         <nav
           aria-label="Primary navigation"
           className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 overflow-x-auto"
@@ -68,8 +66,9 @@ export function Navbar({
               <button
                 key={tab.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectTab(tab.id)}
-                className={`relative flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`relative flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                   active
                     ? 'text-white'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
@@ -100,7 +99,6 @@ export function Navbar({
           })}
         </nav>
 
-        {/* Right Telemetry Controls */}
         <div className="flex items-center gap-2 shrink-0">
           <div
             className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-600"

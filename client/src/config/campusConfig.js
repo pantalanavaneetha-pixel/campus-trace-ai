@@ -1,7 +1,3 @@
-/**
- * Campus locations and 4-Agent pipeline metadata for CampusTrace AI.
- */
-
 export const CAMPUS_LOCATIONS = [
   { name: 'Block A', zone: 'Academic Wing A' },
   { name: 'Block B', zone: 'Academic Wing B' },
@@ -14,8 +10,11 @@ export const CAMPUS_LOCATIONS = [
 export const AGENT_PIPELINE = [
   {
     id: 'vision',
-    name: 'Vision Intake',
+    step: 1,
+    name: '1. Vision & Intake',
+    shortName: 'Vision & Intake',
     serverName: 'Vision & Intake Agent',
+    role: 'Extracts visual traits, redacts PII & isolates private markers',
     color: '#7C3AED',
     badgeClass: 'bg-violet-50 text-violet-700 border-violet-200',
     dotClass: 'bg-[#7C3AED]',
@@ -23,8 +22,11 @@ export const AGENT_PIPELINE = [
   },
   {
     id: 'spatial',
-    name: 'Spatial-Temporal Matcher',
+    step: 2,
+    name: '2. Spatial-Temporal Matcher',
+    shortName: 'Spatial-Temporal Matcher',
     serverName: 'Spatial-Temporal Matcher',
+    role: 'Cross-matches photos, campus zones & causal timelines',
     color: '#F59E0B',
     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
     dotClass: 'bg-[#F59E0B]',
@@ -32,8 +34,11 @@ export const AGENT_PIPELINE = [
   },
   {
     id: 'verifier',
-    name: 'Ownership Verifier',
+    step: 3,
+    name: '3. Ownership Verifier',
+    shortName: 'Ownership Verifier',
     serverName: 'Ownership Verifier',
+    role: 'Generates hidden-detail challenges & enforces 3-strike guard',
     color: '#10B981',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dotClass: 'bg-[#10B981]',
@@ -41,8 +46,11 @@ export const AGENT_PIPELINE = [
   },
   {
     id: 'coordinator',
-    name: 'Recovery Coordinator',
+    step: 4,
+    name: '4. Recovery Coordinator',
+    shortName: 'Recovery Coordinator',
     serverName: 'Recovery Coordinator',
+    role: 'Issues CT-XXXX release PINs & closes recovered handoffs',
     color: '#0369A1',
     badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
     dotClass: 'bg-[#0369A1]',

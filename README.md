@@ -54,7 +54,7 @@ Powered by `@google/genai` (`gemini-2.5-flash` primary with resilient fallback) 
 ### 1. Configure Environment
 Copy `.env.example` to `.env` at the repository root and add your key:
 ```env
-GEMINI_API_KEY=your_google_gemini_api_key
+GEMINI_API_KEY=your_api_key_here
 PORT=5000
 ```
 
@@ -73,4 +73,15 @@ npm install
 npm run lint
 npm run build
 npm run dev  # Starts Vite UI on http://localhost:5173
+```
+
+---
+
+## Cloud Run Single-Container Deployment
+
+The root `Dockerfile` builds `client/dist` in stage 1 (`node:20-slim`), installs `server/` production dependencies in stage 2, and serves both the API and SPA on port `8080` (`process.env.PORT || 8080`):
+
+```bash
+docker build -t campustrace-ai .
+docker run -p 8080:8080 -e GEMINI_API_KEY=your_api_key_here campustrace-ai
 ```

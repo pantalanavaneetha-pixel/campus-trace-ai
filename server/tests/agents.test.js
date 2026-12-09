@@ -347,3 +347,38 @@ test("4. Integration: 3-strike lockout, zero-leak endpoints, and CT-XXXX recover
     "RECOVERED"
   );
 });
+
+test("5. Production SPA static serving, /api 404 isolation, and security headers", async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "campustrace-spa-"));
+  const distDir = path.join(tmpDir, "dist");
+  fs.mkdirSync(distDir, { recursive: true });
+  fs.writeFileSync(path.join(distDir, "index.html"), "<!doctype html><html><body>CampusTrace SPA</body></html>");
+
+  const app = createApp({
+    dataPath: path.join(tmpDir, "data.json"),
+    uploadsDir: path.join(tmpDir, "uploads"),
+    clientDistDir: distDir,
+  });
+
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  t.after(() => {
+    server.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const spaRes = await fetch(`${baseUrl}/verify/match-123`);
+  assert.equal(spaRes.status, 200);
+  assert.equal(spaRes.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(spaRes.headers.get("x-frame-options"), "DENY");
+  const spaHtml = await spaRes.text();
+  assert.match(spaHtml, /CampusTrace SPA/);
+
+  const api404 = await fetch(`${baseUrl}/api/nonexistent`);
+  assert.equal(api404.status, 404);
+  const apiJson = await api404.json();
+  assert.equal(apiJson.error, "API route not found");
+});

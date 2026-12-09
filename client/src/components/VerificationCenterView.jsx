@@ -171,13 +171,11 @@ export function VerificationCenterView({
 
   const recovery = evalResult?.recovery || match?.recovery;
 
-  // Categorized lists for direct navbar tab overview
   const pendingMatches = matches.filter((m) => !m.verified && !m.locked);
   const unlockedMatches = matches.filter((m) => m.verified && !m.completed);
   const completedMatches = matches.filter((m) => m.completed);
   const lockedMatches = matches.filter((m) => m.locked);
 
-  // OVERVIEW MODE (opened directly from Navbar without a specific match selected)
   if (!match) {
     return (
       <motion.div
@@ -229,7 +227,6 @@ export function VerificationCenterView({
           </div>
         ) : (
           <div className="space-y-7">
-            {/* Pending Verifications */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-display font-bold text-base text-slate-900 flex items-center gap-2">
@@ -294,7 +291,6 @@ export function VerificationCenterView({
               )}
             </section>
 
-            {/* Unlocked Recovery Passes */}
             <section className="space-y-3">
               <h2 className="font-display font-bold text-base text-slate-900 flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-[#10B981]" />
@@ -351,7 +347,6 @@ export function VerificationCenterView({
               )}
             </section>
 
-            {/* Completed / Locked History */}
             {(completedMatches.length > 0 || lockedMatches.length > 0) && (
               <section className="space-y-3">
                 <h2 className="font-display font-bold text-sm text-slate-700">
@@ -403,7 +398,6 @@ export function VerificationCenterView({
     );
   }
 
-  // FOCUSED MATCH MODE (Stage A / Stage B / Stage C for exact selectedMatchId)
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -412,7 +406,6 @@ export function VerificationCenterView({
       transition={{ duration: 0.2 }}
       className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6"
     >
-      {/* Navigation Breadcrumb */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
           <button
@@ -448,10 +441,8 @@ export function VerificationCenterView({
         </p>
       </div>
 
-      {/* Matched Pair Overview Card */}
       <section className="editorial-card rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Lost Item */}
           <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex gap-4 items-center">
             <div className="w-24 h-20 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-white">
               <ItemVisual item={lostItem} />
@@ -470,7 +461,6 @@ export function VerificationCenterView({
             </div>
           </div>
 
-          {/* Found Item (Stage A: Blurred with Protected badge | Stage C: Unblurred) */}
           <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex gap-4 items-center">
             <div className="relative w-24 h-20 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-white">
               <div
@@ -504,7 +494,6 @@ export function VerificationCenterView({
           </div>
         </div>
 
-        {/* Cross-Modal Sub-Scores */}
         <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-800">
@@ -531,7 +520,6 @@ export function VerificationCenterView({
         </div>
       </section>
 
-      {/* STAGE C: Unlocked Digital Recovery Pass (VERIFIED or COMPLETED) */}
       {isVerified && recovery ? (
         <motion.section
           initial={{ opacity: 0, y: 14, scale: 0.99 }}
@@ -568,7 +556,6 @@ export function VerificationCenterView({
           </div>
 
           <div className="flex flex-col md:flex-row items-center md:items-stretch gap-5">
-            {/* Unblurred Found Photo inside Pass */}
             <div className="w-full md:w-36 h-28 md:h-auto rounded-2xl overflow-hidden border border-emerald-200 bg-white shrink-0">
               <ItemVisual item={foundItem} className="w-full h-full" />
             </div>
@@ -618,7 +605,6 @@ export function VerificationCenterView({
             </div>
           )}
 
-          {/* Confirm Item Retrieved CTA */}
           <div className="pt-4 border-t border-emerald-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             {isCompleted ? (
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
@@ -657,7 +643,6 @@ export function VerificationCenterView({
           </div>
         </motion.section>
       ) : isLocked ? (
-        /* 3-STRIKE LOCKOUT STATE */
         <section
           role="alert"
           className="rounded-3xl bg-rose-50 border-2 border-rose-200 p-7 text-center space-y-3"
@@ -674,7 +659,6 @@ export function VerificationCenterView({
           </p>
         </section>
       ) : (
-        /* STAGE A & B: Locked Challenge & Live AI Evaluation */
         <section className="editorial-card rounded-3xl p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">

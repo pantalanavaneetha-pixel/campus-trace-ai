@@ -1,0 +1,10 @@
+{
+  "name": "campus-trace-ai",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test": "npm --prefix server test",
+    "lint": "npm --prefix client run lint",
+    "build": "npm --prefix client run build"
+  }
+}

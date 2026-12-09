@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
+// Load root .env before instantiating GoogleGenAI since ESM imports evaluate before index.js top-level code.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, "../.env") });
 
@@ -126,9 +127,8 @@ export function filterCausalCandidates(newItem, oppositeItems) {
 }
 
 /**
- * AGENT 1: VisionIntakeAgent
- *
- * Inspects multimodal image (`inlineData`) and text metadata using Gemini structured JSON output.
+ * VisionIntakeAgent: inspects multimodal image (`inlineData`) and text metadata
+ * using structured JSON output, redacts PII, and isolates private security markers.
  * Automatically detects and redacts PII (student ID numbers, phone numbers, emails) and
  * isolates private `hiddenSecurityMarkers` that are never exposed on public endpoints.
  *
@@ -225,12 +225,9 @@ INSTRUCTIONS:
 }
 
 /**
- * AGENT 2: SpatialTemporalMatcherAgent
- *
- * Performs cross-modal comparison across open opposite-type reports using both
- * uploaded photos (`server/uploads/`), semantic attributes, campus zone proximity
- * (`Block A`, `Block B`, `Block C`, `Canteen`, `Play Ground`, `Parking`), and strict
- * temporal causality (`Found >= Lost`).
+ * SpatialTemporalMatcherAgent: compares new reports against open opposite-type
+ * candidates using attached photos, semantic tags, campus zone proximity, and
+ * strict temporal causality (Found >= Lost).
  *
  * @param {object} newItem - Newly ingested item record.
  * @param {object[]} oppositeItems - Open opposite-type candidate records.
@@ -332,13 +329,11 @@ Return ONLY genuine matches with confidence >= 75. Never match unrelated object 
 }
 
 /**
- * AGENT 3a: OwnershipVerificationAgent — Dynamic Question Generator
+ * OwnershipVerificationAgent (challenge generator): creates 2-3 specific security
+ * questions from hidden markers and finder notes without hinting at the answer.
  *
- * Generates 2–3 specific security questions based solely on private `hiddenSecurityMarkers`,
- * `privateNote`, and the Found item's image without leaking answers inside question prompts.
- *
- * @param {object} foundItem - Internal Found item record.
- * @param {string} [uploadsDir] - Absolute path to `server/uploads/`.
+ * @param {object} foundItem
+ * @param {string} [uploadsDir]
  * @returns {Promise<Array<{ id: string, question: string, expectedHint: string }>>}
  */
 export async function generateVerificationQuestions(foundItem, uploadsDir) {
@@ -389,15 +384,13 @@ ${JSON.stringify({
 }
 
 /**
- * AGENT 3b: OwnershipVerificationAgent — Semantic Answer Evaluator
+ * OwnershipVerificationAgent (evaluator): grades claimant answers semantically
+ * against hidden markers, private finder notes, and the Found photo.
  *
- * Grades claimant answers semantically against hidden visual markers, private finder notes,
- * and the Found item photo, rejecting vague guesses while accepting genuine paraphrases.
- *
- * @param {object} foundItem - Internal Found item record.
+ * @param {object} foundItem
  * @param {Array<{ id: string, question: string, expectedHint: string }>} questions
- * @param {Record<string, string>} userAnswers - Claimant answers keyed by question ID.
- * @param {string} [uploadsDir] - Absolute path to `server/uploads/`.
+ * @param {Record<string, string>} userAnswers
+ * @param {string} [uploadsDir]
  * @returns {Promise<{ verified: boolean, score: number, feedback: string }>}
  */
 export async function evaluateVerificationAnswers(foundItem, questions, userAnswers, uploadsDir) {
@@ -441,12 +434,10 @@ ${JSON.stringify(userAnswers)}`;
 }
 
 /**
- * AGENT 4: RecoveryCoordinatorAgent
+ * RecoveryCoordinatorAgent: issues a single-use CT-XXXX release token and
+ * campus pickup desk instructions once ownership verification succeeds.
  *
- * Generates a single-use `CT-XXXX` release token and campus pickup desk instructions
- * once ownership verification succeeds.
- *
- * @param {object} foundItem - Verified Found item record.
+ * @param {object} foundItem
  * @returns {{ releasePin: string, pickupPoint: string, instructions: string }}
  */
 export function runRecoveryCoordinatorAgent(foundItem) {

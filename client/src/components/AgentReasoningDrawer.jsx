@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Terminal, Eye, Compass, ShieldCheck, KeyRound } from 'lucide-react';
 import { AGENT_PIPELINE } from '../config/campusConfig';
@@ -11,6 +11,17 @@ const ICON_BY_AGENT = {
 };
 
 export function AgentReasoningDrawer({ isOpen, onClose, logs }) {
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -33,7 +44,6 @@ export function AgentReasoningDrawer({ isOpen, onClose, logs }) {
             className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col"
             aria-label="AI Agent Reasoning Drawer"
           >
-            {/* Header */}
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl brand-gradient text-white flex items-center justify-center">
@@ -52,14 +62,13 @@ export function AgentReasoningDrawer({ isOpen, onClose, logs }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                aria-label="Close drawer"
+                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#0369A1]"
+                aria-label="Close AI agent reasoning drawer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Agent Key */}
             <div className="px-6 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap gap-1.5">
               {AGENT_PIPELINE.map((ag) => (
                 <span
@@ -72,8 +81,10 @@ export function AgentReasoningDrawer({ isOpen, onClose, logs }) {
               ))}
             </div>
 
-            {/* Logs Stream */}
-            <div className="flex-1 overflow-y-auto thin-scroll p-5 space-y-3 bg-[#F8FAFC]">
+            <div
+              aria-live="polite"
+              className="flex-1 overflow-y-auto thin-scroll p-5 space-y-3 bg-[#F8FAFC]"
+            >
               {logs.length === 0 ? (
                 <div className="text-center py-14 px-4">
                   <p className="text-sm font-semibold text-slate-700">No agent events yet</p>

@@ -29,6 +29,7 @@ dotenv.config({ path: path.join(__dirname, "../.env") });
 
 const DEFAULT_DATA_PATH = path.join(__dirname, "data.json");
 const DEFAULT_UPLOADS_DIR = path.join(__dirname, "uploads");
+const DEFAULT_CLIENT_DIST = path.join(__dirname, "../client/dist");
 
 const EXT_BY_MIME = {
   "image/jpeg": ".jpg",
@@ -42,12 +43,14 @@ const EXT_BY_MIME = {
  * @param {object} [options]
  * @param {string} [options.dataPath] - JSON persistence file path.
  * @param {string} [options.uploadsDir] - Directory for persisted image uploads.
+ * @param {string} [options.clientDistDir] - Built frontend static bundle directory.
  * @param {object} [options.agents] - Optional agent overrides for isolated testing.
  * @returns {import("express").Express}
  */
 export function createApp({
   dataPath = DEFAULT_DATA_PATH,
   uploadsDir = DEFAULT_UPLOADS_DIR,
+  clientDistDir = DEFAULT_CLIENT_DIST,
   agents = {},
 } = {}) {
   const visionAgent = agents.runVisionIntakeAgent || runVisionIntakeAgent;
@@ -59,6 +62,8 @@ export function createApp({
   fs.mkdirSync(uploadsDir, { recursive: true });
 
   const app = express();
+  app.disable("x-powered-by");
+
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_IMAGE_BYTES },
@@ -71,9 +76,19 @@ export function createApp({
     },
   });
 
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    next();
+  });
+
   app.use(cors());
   app.use(express.json({ limit: "3mb" }));
   app.use("/uploads", express.static(uploadsDir));
+  if (clientDistDir && fs.existsSync(clientDistDir)) {
+    app.use(express.static(clientDistDir));
+  }
 
   function loadState() {
     try {
@@ -498,6 +513,16 @@ export function createApp({
     }
   });
 
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: "API route not found" });
+  });
+
+  if (clientDistDir && fs.existsSync(path.join(clientDistDir, "index.html"))) {
+    app.get("*", (_req, res) => {
+      res.sendFile(path.join(clientDistDir, "index.html"));
+    });
+  }
+
   return app;
 }
 
@@ -506,8 +531,8 @@ const isMainEntry =
 
 if (isMainEntry) {
   const app = createApp();
-  const PORT = process.env.PORT || 5000;
+  const PORT = process.env.PORT || 8080;
   app.listen(PORT, () => {
-    console.log(`CampusTrace AI 4-Agent Server running on http://localhost:${PORT}`);
+    console.log(`CampusTrace AI server listening on port ${PORT}`);
   });
 }

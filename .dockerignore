@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+client/dist
+**/.vite
+server/data.json
+server/uploads/*
+!server/uploads/.gitkeep
+*.log
