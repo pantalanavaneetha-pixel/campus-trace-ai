@@ -1,0 +1,17 @@
+node_modules/
+venv/
+.venv/
+__pycache__/
+dist/
+build/
+.vite/
+.env
+.env.local
+*.sqlite
+*.db
+uploads/*
+!uploads/.gitkeep
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
