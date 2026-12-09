@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-canvas: #F8FAFC;
+    --brand-indigo: #312E81;
+    --brand-cyan: #0284C7;
+    --agent-vision: #7C3AED;
+    --agent-spatial: #F59E0B;
+    --agent-verify: #10B981;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #F8FAFC;
+    color: #0F172A;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  }
+
+  .font-mono-tech {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+/* Crisp warm alabaster canvas with subtle dot-grid pattern */
+.bg-alabaster-grid {
+  background-color: #F8FAFC;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(49, 46, 129, 0.055), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(2, 132, 199, 0.065), transparent 34%),
+    radial-gradient(rgba(49, 46, 129, 0.13) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+/* Glassmorphic Beacon surface */
+.glass-beacon {
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(226, 232, 240, 0.88);
+  box-shadow:
+    0 10px 30px -10px rgba(49, 46, 129, 0.08),
+    0 2px 8px -2px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.glass-beacon-strong {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  box-shadow:
+    0 20px 50px -12px rgba(49, 46, 129, 0.16),
+    0 4px 16px -4px rgba(2, 132, 199, 0.08);
+}
+
+/* Brand gradient: Deep Indigo (#312E81) to Electric Cyan (#0284C7) */
+.brand-gradient {
+  background: linear-gradient(135deg, #312E81 0%, #0284C7 100%);
+}
+
+.brand-gradient-soft {
+  background: linear-gradient(135deg, rgba(49, 46, 129, 0.08) 0%, rgba(2, 132, 199, 0.1) 100%);
+}
+
+.brand-gradient-text {
+  background: linear-gradient(135deg, #312E81 0%, #0284C7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Radar sweep animation */
+@keyframes radar-sweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-radar-sweep {
+  animation: radar-sweep 4.8s linear infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Custom sleek scrollbars */
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
