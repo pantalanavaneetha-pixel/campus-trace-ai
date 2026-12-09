@@ -22,8 +22,10 @@ build/
 
 uploads/*
 **/uploads/*
-server/uploads/
+server/uploads/*
+!server/uploads/.gitkeep
 server/data.json
+server/verify-system.mjs
 !uploads/.gitkeep
 !**/uploads/.gitkeep
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Terminal, Eye, Compass, ShieldCheck, KeyRound } from 'lucide-react';
-import { AGENT_PIPELINE } from '../data/demoScenarios';
+import { AGENT_PIPELINE } from '../config/campusConfig';
 
 const ICON_BY_AGENT = {
   vision: Eye,
@@ -24,6 +24,8 @@ export function AgentReasoningDrawer({ isOpen, onClose, logs }) {
           />
 
           <motion.aside
+            role="dialog"
+            aria-modal="true"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
@@ -42,7 +44,7 @@ export function AgentReasoningDrawer({ isOpen, onClose, logs }) {
                     AI Agent Reasoning Logs
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Live Gemini 2.5 execution trace ({logs.length} events)
+                    Live Gemini execution trace ({logs.length} events)
                   </p>
                 </div>
               </div>

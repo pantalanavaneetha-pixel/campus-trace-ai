@@ -13,11 +13,11 @@ import {
   CheckCircle2,
   PlusCircle,
   Terminal,
-  Loader2,
   ArrowRight,
   PackageOpen,
+  Lock,
 } from 'lucide-react';
-import { AGENT_PIPELINE, CAMPUS_LOCATIONS } from '../data/demoScenarios';
+import { AGENT_PIPELINE, CAMPUS_LOCATIONS } from '../config/campusConfig';
 import { ItemVisual } from './ItemIllustrations';
 
 const STAGE_ICON = {
@@ -45,8 +45,6 @@ export function RecoveryFeedView({
   onGoToSubmit,
   onVerifyMatch,
   onOpenLogsDrawer,
-  onLoadSampleTestCase,
-  isSeedingSample,
 }) {
   const [filterType, setFilterType] = useState('all'); // 'all' | 'lost' | 'found' | 'matched'
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,8 +65,8 @@ export function RecoveryFeedView({
   const activeFoundCount = items.filter(
     (i) => i.type === 'found' && i.status !== 'RECOVERED'
   ).length;
-  const readyMatchesCount = matches.filter((m) => !m.verified).length;
-  const recoveredCount = matches.filter((m) => m.verified).length;
+  const readyMatchesCount = matches.filter((m) => !m.verified && !m.locked).length;
+  const recoveredCount = matches.filter((m) => m.completed).length;
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -270,11 +268,11 @@ export function RecoveryFeedView({
             No Lost or Found Reports Yet
           </h2>
           <p className="text-sm text-slate-600 mt-2 max-w-md mx-auto leading-relaxed">
-            Upload a real photo or submit a Lost/Found report to launch Gemini 2.5 multimodal
-            extraction, spatial-temporal matching, and zero-leak verification.
+            Upload a real photo or capture a live snapshot to launch Gemini multimodal extraction,
+            spatial-temporal matching, and zero-leak ownership verification.
           </p>
 
-          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="mt-6 flex items-center justify-center">
             <button
               type="button"
               onClick={onGoToSubmit}
@@ -282,25 +280,6 @@ export function RecoveryFeedView({
             >
               <PlusCircle className="w-4 h-4" />
               <span>Report Lost / Found Item</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onLoadSampleTestCase}
-              disabled={isSeedingSample}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {isSeedingSample ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0369A1]" />
-                  <span>Running Sample via Gemini...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5 text-[#7C3AED]" />
-                  <span>Load Sample Test Case</span>
-                </>
-              )}
             </button>
           </div>
         </div>
@@ -361,15 +340,29 @@ export function RecoveryFeedView({
                         <div className="absolute top-3 right-3">
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-xs ${
-                              matched.verified
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                : 'brand-gradient text-white'
+                              matched.completed
+                                ? 'bg-slate-900 text-emerald-300 border border-slate-700'
+                                : matched.verified
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  : matched.locked
+                                    ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                                    : 'brand-gradient text-white'
                             }`}
                           >
-                            {matched.verified ? (
+                            {matched.completed ? (
                               <>
                                 <CheckCircle2 className="w-3.5 h-3.5" />
-                                Verified
+                                Recovered
+                              </>
+                            ) : matched.verified ? (
+                              <>
+                                <KeyRound className="w-3.5 h-3.5" />
+                                Ready for Pickup
+                              </>
+                            ) : matched.locked ? (
+                              <>
+                                <Lock className="w-3.5 h-3.5" />
+                                Locked (3/3)
                               </>
                             ) : (
                               <>
@@ -446,20 +439,34 @@ export function RecoveryFeedView({
                         type="button"
                         onClick={() => onVerifyMatch(matched.id)}
                         className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                          matched.verified
-                            ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
-                            : 'brand-gradient text-white shadow-sm hover:opacity-95'
+                          matched.completed
+                            ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
+                            : matched.verified
+                              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : matched.locked
+                                ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200'
+                                : 'brand-gradient text-white shadow-sm hover:opacity-95'
                         }`}
                       >
-                        {matched.verified ? (
+                        {matched.completed ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>View Recovery Record</span>
+                          </>
+                        ) : matched.verified ? (
                           <>
                             <KeyRound className="w-3.5 h-3.5" />
-                            <span>View Digital Recovery Pass</span>
+                            <span>Open Digital Recovery Pass</span>
+                          </>
+                        ) : matched.locked ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>View Locked Claim</span>
                           </>
                         ) : (
                           <>
                             <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>Verify &amp; Claim Match</span>
+                            <span>Verify &amp; Claim</span>
                           </>
                         )}
                       </button>

@@ -8,14 +8,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, "../.env") });
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const MODEL = "gemini-2.5-flash";
+export const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+export const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
 const MIME_BY_EXT = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".png": "image/png",
   ".webp": "image/webp",
-  ".gif": "image/gif",
 };
 
 function readImagePartFromUrl(uploadsDir, imageUrl, fallbackMimeType) {
@@ -33,7 +33,127 @@ function readImagePartFromUrl(uploadsDir, imageUrl, fallbackMimeType) {
   }
 }
 
-// AGENT 1: Deep Multimodal Vision & Intake Agent
+async function generateJsonWithRetry(contents, responseSchema, maxRetries = 3) {
+  let activeModel = PRIMARY_MODEL;
+  let lastErr;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      const response = await ai.models.generateContent({
+        model: activeModel,
+        contents,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema,
+        },
+      });
+      return JSON.parse(response.text);
+    } catch (err) {
+      lastErr = err;
+      const status = err?.status || err?.code;
+      const msg = String(err?.message || "");
+
+      const isModelNotFound =
+        status === 404 || msg.includes("NOT_FOUND") || msg.includes("no longer available");
+      if (isModelNotFound && activeModel !== FALLBACK_MODEL) {
+        activeModel = FALLBACK_MODEL;
+        continue;
+      }
+
+      const isTransient =
+        status === 503 || status === 429 || msg.includes("503") || msg.includes("UNAVAILABLE");
+      if (!isTransient || attempt === maxRetries) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+/**
+ * Evaluates strict temporal causality (`Found >= Lost`).
+ *
+ * @param {string} lostTimestamp - ISO timestamp when the item was lost.
+ * @param {string} foundTimestamp - ISO timestamp when the item was found.
+ * @returns {{ valid: boolean, deltaMinutes: number, temporalScore: number, reason: string }}
+ */
+export function evaluateTemporalCausality(lostTimestamp, foundTimestamp) {
+  const lostMs = Date.parse(lostTimestamp);
+  const foundMs = Date.parse(foundTimestamp);
+
+  if (Number.isNaN(lostMs) || Number.isNaN(foundMs)) {
+    return {
+      valid: false,
+      deltaMinutes: 0,
+      temporalScore: 0,
+      reason: "Invalid timestamp provided for temporal causality check.",
+    };
+  }
+
+  const deltaMinutes = Math.round((foundMs - lostMs) / 60000);
+  if (foundMs < lostMs) {
+    return {
+      valid: false,
+      deltaMinutes,
+      temporalScore: 0,
+      reason: `Temporal violation: Found timestamp precedes Lost timestamp by ${Math.abs(deltaMinutes)} minute(s).`,
+    };
+  }
+
+  const temporalScore = deltaMinutes <= 180 ? 100 : deltaMinutes <= 720 ? 90 : 78;
+  return {
+    valid: true,
+    deltaMinutes,
+    temporalScore,
+    reason: `Found occurs ${deltaMinutes} minute(s) after Lost.`,
+  };
+}
+
+/**
+ * Filters candidate opposite-type items using strict temporal causality (`Found >= Lost`).
+ *
+ * @param {object} newItem - Newly submitted item report.
+ * @param {object[]} oppositeItems - Open opposite-type candidate reports.
+ * @returns {object[]} Causally valid candidates.
+ */
+export function filterCausalCandidates(newItem, oppositeItems) {
+  return oppositeItems.filter((candidate) => {
+    const lostTs = newItem.type === "LOST" ? newItem.timestamp : candidate.timestamp;
+    const foundTs = newItem.type === "FOUND" ? newItem.timestamp : candidate.timestamp;
+    return evaluateTemporalCausality(lostTs, foundTs).valid;
+  });
+}
+
+/**
+ * AGENT 1: VisionIntakeAgent
+ *
+ * Inspects multimodal image (`inlineData`) and text metadata using Gemini structured JSON output.
+ * Automatically detects and redacts PII (student ID numbers, phone numbers, emails) and
+ * isolates private `hiddenSecurityMarkers` that are never exposed on public endpoints.
+ *
+ * @param {object} input
+ * @param {"LOST"|"FOUND"} input.type
+ * @param {string} input.title
+ * @param {string} input.description
+ * @param {string} input.location
+ * @param {string} input.timestamp
+ * @param {string|null} [input.imageBase64]
+ * @param {string|null} [input.mimeType]
+ * @returns {Promise<{
+ *   generatedTitle: string,
+ *   generatedDescription: string,
+ *   category: string,
+ *   brand: string,
+ *   material: string,
+ *   primaryColor: string,
+ *   piiRedacted: boolean,
+ *   maskedIdentifiers: string[],
+ *   visibleFeatures: string[],
+ *   hiddenSecurityMarkers: string[],
+ *   agentSummary: string
+ * }>}
+ */
 export async function runVisionIntakeAgent({
   type,
   title,
@@ -44,25 +164,27 @@ export async function runVisionIntakeAgent({
   mimeType,
 }) {
   const hasImage = Boolean(imageBase64 && mimeType);
-  const prompt = `You are the Vision & Intake Agent for CampusTrace AI, a campus Lost & Found security platform.
+  const prompt = `You are the VisionIntakeAgent for CampusTrace AI, a privacy-first campus Lost & Found platform.
 Analyze this ${type} item report carefully.
 
 PROVIDED METADATA:
-- Title: ${title || "(Not provided — generate from image)"}
-- Description: ${description || "(Not provided — generate from image)"}
+- Title: ${title}
+- Description: ${description || "(None provided)"}
 - Campus Location: ${location}
 - Timestamp: ${timestamp}
-- Image Attached: ${hasImage ? "YES — inspect actual pixels closely" : "NO — infer from text only"}
+- Image Attached: ${hasImage ? "YES — inspect actual pixels closely" : "NO — analyze text metadata"}
 
 INSTRUCTIONS:
-1. If an image is attached, inspect the actual pixels carefully to extract:
-   - Exact object type (category) and brand/model logos
-   - Material/texture (e.g., matte polycarbonate, brushed aluminum, woven nylon, coated stainless steel)
-   - Color & gradients (primaryColor)
-   - Any serial numbers, barcodes, or ID text — MASK sensitive characters with '***' in maskedIdentifiers for privacy
-   - Visible wear-and-tear marks, stickers, engravings, cable wear, case scratches, or background surroundings
-2. Provide a clean, accurate generatedTitle (3-7 words) and generatedDescription (1-2 clear sentences). If the user left title or description blank, these will be used as the item's title/description.
-3. CRITICAL SECURITY REQUIREMENT: Extract AT LEAST 3 concrete, non-obvious hiddenSecurityMarkers (specific sticker design & corner placement, exact fray/scuff location, connector bend, lockscreen wallpaper subject, strap color, small dent position, partial barcode digits, etc.) that only the true owner would know. Keep visibleFeatures high-level and public-safe, while placing specific verifying details in hiddenSecurityMarkers.`;
+1. If an image is attached, inspect the actual pixels to extract:
+   - Exact object type (category), brand/model logos, material/texture, and primaryColor.
+   - Visible wear-and-tear marks, stickers, engravings, cable wear, or background surroundings.
+2. AUTOMATIC PII DETECTION & REDACTION:
+   - Detect any sensitive Personal Identifiable Information (student ID card numbers, phone numbers, email addresses, full serial numbers, license plates) visible in the image or text.
+   - Set piiRedacted = true if any PII was detected and mask sensitive digits/characters with '***' in maskedIdentifiers.
+   - NEVER include raw unmasked PII in generatedDescription, visibleFeatures, or agentSummary.
+3. HIDDEN SECURITY MARKERS:
+   - If an image IS attached: Extract AT LEAST 3 concrete, non-obvious hiddenSecurityMarkers visible in the pixels (sticker design & placement, exact fray/scuff location, connector bend, lockscreen wallpaper, strap color, small dent position, partial masked barcode) that only the true owner would know.
+   - If NO image is attached: Extract hiddenSecurityMarkers strictly from details explicitly mentioned in the provided text without inventing unseen damage or debris.`;
 
   const contents = [{ text: prompt }];
   if (hasImage) {
@@ -71,47 +193,61 @@ INSTRUCTIONS:
     });
   }
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          generatedTitle: { type: Type.STRING },
-          generatedDescription: { type: Type.STRING },
-          category: { type: Type.STRING },
-          brand: { type: Type.STRING },
-          material: { type: Type.STRING },
-          primaryColor: { type: Type.STRING },
-          maskedIdentifiers: { type: Type.ARRAY, items: { type: Type.STRING } },
-          visibleFeatures: { type: Type.ARRAY, items: { type: Type.STRING } },
-          hiddenSecurityMarkers: { type: Type.ARRAY, items: { type: Type.STRING } },
-          agentSummary: { type: Type.STRING },
-        },
-        required: [
-          "generatedTitle",
-          "generatedDescription",
-          "category",
-          "brand",
-          "material",
-          "primaryColor",
-          "maskedIdentifiers",
-          "visibleFeatures",
-          "hiddenSecurityMarkers",
-          "agentSummary",
-        ],
-      },
+  return generateJsonWithRetry(contents, {
+    type: Type.OBJECT,
+    properties: {
+      generatedTitle: { type: Type.STRING },
+      generatedDescription: { type: Type.STRING },
+      category: { type: Type.STRING },
+      brand: { type: Type.STRING },
+      material: { type: Type.STRING },
+      primaryColor: { type: Type.STRING },
+      piiRedacted: { type: Type.BOOLEAN },
+      maskedIdentifiers: { type: Type.ARRAY, items: { type: Type.STRING } },
+      visibleFeatures: { type: Type.ARRAY, items: { type: Type.STRING } },
+      hiddenSecurityMarkers: { type: Type.ARRAY, items: { type: Type.STRING } },
+      agentSummary: { type: Type.STRING },
     },
+    required: [
+      "generatedTitle",
+      "generatedDescription",
+      "category",
+      "brand",
+      "material",
+      "primaryColor",
+      "piiRedacted",
+      "maskedIdentifiers",
+      "visibleFeatures",
+      "hiddenSecurityMarkers",
+      "agentSummary",
+    ],
   });
-
-  return JSON.parse(response.text);
 }
 
-// AGENT 2: Cross-Modal & Spatial-Temporal Matching Agent
+/**
+ * AGENT 2: SpatialTemporalMatcherAgent
+ *
+ * Performs cross-modal comparison across open opposite-type reports using both
+ * uploaded photos (`server/uploads/`), semantic attributes, campus zone proximity
+ * (`Block A`, `Block B`, `Block C`, `Canteen`, `Play Ground`, `Parking`), and strict
+ * temporal causality (`Found >= Lost`).
+ *
+ * @param {object} newItem - Newly ingested item record.
+ * @param {object[]} oppositeItems - Open opposite-type candidate records.
+ * @param {string} [uploadsDir] - Absolute path to `server/uploads/`.
+ * @returns {Promise<Array<{
+ *   candidateId: string,
+ *   confidence: number,
+ *   visualScore: number,
+ *   semanticScore: number,
+ *   spatialScore: number,
+ *   temporalScore: number,
+ *   reasoning: string
+ * }>>}
+ */
 export async function runSpatialTemporalMatcherAgent(newItem, oppositeItems, uploadsDir) {
-  if (!oppositeItems.length) return [];
+  const causalCandidates = filterCausalCandidates(newItem, oppositeItems);
+  if (!causalCandidates.length) return [];
 
   const sanitizeForMatch = (item) => ({
     id: item.id,
@@ -124,23 +260,23 @@ export async function runSpatialTemporalMatcherAgent(newItem, oppositeItems, upl
     extracted: item.extracted,
   });
 
-  const promptText = `You are the Cross-Modal & Spatial-Temporal Matching Agent for CampusTrace AI.
-Compare the NEW ${newItem.type} item against EXISTING ${oppositeItems[0].type} candidate items.
+  const promptText = `You are the SpatialTemporalMatcherAgent for CampusTrace AI.
+Compare the NEW ${newItem.type} item against EXISTING ${causalCandidates[0].type} candidate items.
 
 EVALUATION CRITERIA:
-1. visualScore (0-100): Direct visual comparison between attached photos (if both have photos, inspect shapes, colors, logos, materials, wear, stickers pixel-by-pixel) and visual attributes.
-2. semanticScore (0-100): Conceptual match ignoring wording differences (e.g., "power adapter" vs "laptop charger", "thermos" vs "water bottle").
-3. spatialScore (0-100): Campus zone proximity between Main Library, Cafeteria, Academic Block A, Auditorium, and Sports Complex (adjacent walking corridors score higher).
-4. temporalScore (0-100): Temporal validity — a FOUND report must logically occur at or after the LOST timestamp (if Found is significantly before Lost without plausible reporting delay, penalize heavily).
+1. visualScore (0-100): Direct pixel comparison between attached photos (if both have photos) and extracted visual attributes.
+2. semanticScore (0-100): Conceptual match ignoring wording differences (e.g., "earbuds" vs "airdopes", "power adapter" vs "laptop charger").
+3. spatialScore (0-100): Campus zone proximity across Block A, Block B, Block C, Canteen, Play Ground, and Parking.
+4. temporalScore (0-100): Temporal alignment (all candidates here already satisfy Found >= Lost; closer deltas score higher).
 5. confidence (0-100): Overall weighted match confidence.
 
 NEW ITEM:
 ${JSON.stringify(sanitizeForMatch(newItem))}
 
 CANDIDATES:
-${JSON.stringify(oppositeItems.map(sanitizeForMatch))}
+${JSON.stringify(causalCandidates.map(sanitizeForMatch))}
 
-Return ONLY genuine matches with confidence >= 70. Do not force matches between unrelated object categories.`;
+Return ONLY genuine matches with confidence >= 75. Never match unrelated object categories.`;
 
   const contents = [{ text: promptText }];
 
@@ -150,7 +286,7 @@ Return ONLY genuine matches with confidence >= 70. Do not force matches between 
     contents.push(newImgPart);
   }
 
-  for (const cand of oppositeItems.slice(0, 6)) {
+  for (const cand of causalCandidates.slice(0, 6)) {
     const candImgPart = readImagePartFromUrl(uploadsDir, cand.imageUrl, cand.mimeType);
     if (candImgPart) {
       contents.push({ text: `IMAGE FOR CANDIDATE (${cand.id} - ${cand.title}):` });
@@ -158,56 +294,61 @@ Return ONLY genuine matches with confidence >= 70. Do not force matches between 
     }
   }
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          matches: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                candidateId: { type: Type.STRING },
-                confidence: { type: Type.NUMBER },
-                visualScore: { type: Type.NUMBER },
-                semanticScore: { type: Type.NUMBER },
-                spatialScore: { type: Type.NUMBER },
-                temporalScore: { type: Type.NUMBER },
-                reasoning: { type: Type.STRING },
-              },
-              required: [
-                "candidateId",
-                "confidence",
-                "visualScore",
-                "semanticScore",
-                "spatialScore",
-                "temporalScore",
-                "reasoning",
-              ],
-            },
+  const parsed = await generateJsonWithRetry(contents, {
+    type: Type.OBJECT,
+    properties: {
+      matches: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            candidateId: { type: Type.STRING },
+            confidence: { type: Type.NUMBER },
+            visualScore: { type: Type.NUMBER },
+            semanticScore: { type: Type.NUMBER },
+            spatialScore: { type: Type.NUMBER },
+            temporalScore: { type: Type.NUMBER },
+            reasoning: { type: Type.STRING },
           },
+          required: [
+            "candidateId",
+            "confidence",
+            "visualScore",
+            "semanticScore",
+            "spatialScore",
+            "temporalScore",
+            "reasoning",
+          ],
         },
-        required: ["matches"],
       },
     },
+    required: ["matches"],
   });
 
-  return JSON.parse(response.text).matches || [];
+  const validIds = new Set(causalCandidates.map((c) => c.id));
+  return (parsed.matches || []).filter(
+    (m) => validIds.has(m.candidateId) && Number(m.confidence) >= 75
+  );
 }
 
-// AGENT 3: Strict Ownership Verification Agent
+/**
+ * AGENT 3a: OwnershipVerificationAgent — Dynamic Question Generator
+ *
+ * Generates 2–3 specific security questions based solely on private `hiddenSecurityMarkers`,
+ * `privateNote`, and the Found item's image without leaking answers inside question prompts.
+ *
+ * @param {object} foundItem - Internal Found item record.
+ * @param {string} [uploadsDir] - Absolute path to `server/uploads/`.
+ * @returns {Promise<Array<{ id: string, question: string, expectedHint: string }>>}
+ */
 export async function generateVerificationQuestions(foundItem, uploadsDir) {
-  const promptText = `You are the Ownership Verification Agent for CampusTrace AI.
-Generate 3 specific, concise security questions to verify the true owner of this FOUND item.
+  const promptText = `You are the OwnershipVerificationAgent for CampusTrace AI.
+Generate 2 to 3 specific, concise security questions to verify the true owner of this FOUND item.
 
 STRICT RULES:
 - Base questions ONLY on concrete hidden markers, non-obvious physical details, or private finder notes below (and the attached image if present).
-- NEVER give away, hint at, or reveal the answer inside the question wording (e.g., do NOT ask "Is there an astronaut sticker on the corner?"; instead ask "Describe any sticker or decal on the power brick and where it is placed.").
-- Ask questions that require specific details (placement, color, text/symbol, damage location) so generic guesses fail.
+- NEVER reveal, hint at, or give away the expected answer inside the question wording.
+- Ask questions requiring concrete factual details (placement, color, symbol/text, damage location) so generic guesses fail.
 
 FOUND ITEM:
 ${JSON.stringify({
@@ -225,42 +366,47 @@ ${JSON.stringify({
     contents.push(foundImgPart);
   }
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          questions: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                id: { type: Type.STRING },
-                question: { type: Type.STRING },
-                expectedHint: { type: Type.STRING },
-              },
-              required: ["id", "question", "expectedHint"],
-            },
+  const parsed = await generateJsonWithRetry(contents, {
+    type: Type.OBJECT,
+    properties: {
+      questions: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            question: { type: Type.STRING },
+            expectedHint: { type: Type.STRING },
           },
+          required: ["id", "question", "expectedHint"],
         },
-        required: ["questions"],
       },
     },
+    required: ["questions"],
   });
 
-  return JSON.parse(response.text).questions;
+  return parsed.questions;
 }
 
+/**
+ * AGENT 3b: OwnershipVerificationAgent — Semantic Answer Evaluator
+ *
+ * Grades claimant answers semantically against hidden visual markers, private finder notes,
+ * and the Found item photo, rejecting vague guesses while accepting genuine paraphrases.
+ *
+ * @param {object} foundItem - Internal Found item record.
+ * @param {Array<{ id: string, question: string, expectedHint: string }>} questions
+ * @param {Record<string, string>} userAnswers - Claimant answers keyed by question ID.
+ * @param {string} [uploadsDir] - Absolute path to `server/uploads/`.
+ * @returns {Promise<{ verified: boolean, score: number, feedback: string }>}
+ */
 export async function evaluateVerificationAnswers(foundItem, questions, userAnswers, uploadsDir) {
-  const promptText = `You are the strict Ownership Verification Evaluator for CampusTrace AI.
-Grade the claimant's answers strictly on factual accuracy against the FOUND item's hidden security markers, private finder note, and attached photo (if available).
+  const promptText = `You are the OwnershipVerificationAgent evaluator for CampusTrace AI.
+Grade the claimant's answers semantically against the FOUND item's hidden security markers, private finder note, and attached photo (if available).
 
 STRICT GRADING POLICY:
 - Accept minor wording variations when the factual detail is accurate and specific (e.g., "orange velcro tie" vs "burnt-orange cable strap").
-- REJECT generic, vague, or unspecific guesses (e.g., "it has a scratch", "there is a sticker", "dark color", "normal wear") unless the claimant specifies WHAT it is or WHERE it is located.
+- REJECT generic, vague, or unspecific guesses (e.g., "it has a scratch", "there is a sticker", "dark color") unless the claimant specifies WHAT it is or WHERE it is located.
 - Set verified = true ONLY if overall score >= 75 and at least the majority of concrete hidden details match accurately.
 - Never reveal exact hidden answers in feedback if verified = false.
 
@@ -283,27 +429,26 @@ ${JSON.stringify(userAnswers)}`;
     contents.push(foundImgPart);
   }
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          verified: { type: Type.BOOLEAN },
-          score: { type: Type.NUMBER },
-          feedback: { type: Type.STRING },
-        },
-        required: ["verified", "score", "feedback"],
-      },
+  return generateJsonWithRetry(contents, {
+    type: Type.OBJECT,
+    properties: {
+      verified: { type: Type.BOOLEAN },
+      score: { type: Type.NUMBER },
+      feedback: { type: Type.STRING },
     },
+    required: ["verified", "score", "feedback"],
   });
-
-  return JSON.parse(response.text);
 }
 
-// AGENT 4: Recovery Coordinator Agent
+/**
+ * AGENT 4: RecoveryCoordinatorAgent
+ *
+ * Generates a single-use `CT-XXXX` release token and campus pickup desk instructions
+ * once ownership verification succeeds.
+ *
+ * @param {object} foundItem - Verified Found item record.
+ * @returns {{ releasePin: string, pickupPoint: string, instructions: string }}
+ */
 export function runRecoveryCoordinatorAgent(foundItem) {
   const pin = `CT-${Math.floor(1000 + Math.random() * 9000)}`;
   return {

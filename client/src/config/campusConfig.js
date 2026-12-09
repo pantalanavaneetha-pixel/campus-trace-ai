@@ -1,9 +1,14 @@
+/**
+ * Campus locations and 4-Agent pipeline metadata for CampusTrace AI.
+ */
+
 export const CAMPUS_LOCATIONS = [
-  { name: 'Main Library', zone: 'North Quad' },
-  { name: 'Cafeteria', zone: 'Central Commons' },
-  { name: 'Academic Block A', zone: 'Engineering Wing' },
-  { name: 'Auditorium', zone: 'Arts Plaza' },
-  { name: 'Sports Complex', zone: 'South Field' },
+  { name: 'Block A', zone: 'Academic Wing A' },
+  { name: 'Block B', zone: 'Academic Wing B' },
+  { name: 'Block C', zone: 'Academic Wing C' },
+  { name: 'Canteen', zone: 'Campus Dining' },
+  { name: 'Play Ground', zone: 'Sports Field' },
+  { name: 'Parking', zone: 'Vehicle Bay' },
 ];
 
 export const AGENT_PIPELINE = [
@@ -44,26 +49,3 @@ export const AGENT_PIPELINE = [
     ringClass: 'ring-sky-500/20 border-sky-300 bg-sky-50/70',
   },
 ];
-
-export const SAMPLE_TEST_PAIR = {
-  lost: {
-    type: 'LOST',
-    title: 'Dell 65W USB-C Laptop Charger',
-    description:
-      'Left my black matte Dell USB-C laptop power brick near the window outlets on the 2nd floor quiet zone. Coiled cable with a strap.',
-    location: 'Main Library',
-    timestampOffsetMinutes: 75,
-    illustrationKey: 'dell-charger',
-  },
-  found: {
-    type: 'FOUND',
-    title: 'Black Dell USB-C Power Adapter',
-    description:
-      'Found plugged into an outlet by the Main Library east window carrels. Has a coiled cable and a small sticker on the brick.',
-    location: 'Main Library',
-    timestampOffsetMinutes: 25,
-    privateNote:
-      'Holographic astronaut helmet sticker on top-right corner of the brick, burnt-orange velcro cable tie, 65W label on underside.',
-    illustrationKey: 'dell-charger',
-  },
-};

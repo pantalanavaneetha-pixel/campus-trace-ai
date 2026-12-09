@@ -12,6 +12,25 @@ export async function fetchServerState() {
   return res.json();
 }
 
+export async function analyzePreviewImage({ type, title, description, location, file }) {
+  const formData = new FormData();
+  formData.append('type', (type || 'LOST').toUpperCase());
+  if (title) formData.append('title', title);
+  if (description) formData.append('description', description);
+  if (location) formData.append('location', location);
+  if (file) formData.append('image', file);
+
+  const res = await fetch(`${API_BASE}/api/analyze-preview`, {
+    method: 'POST',
+    body: formData,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Preview analysis failed (${res.status})`);
+  }
+  return data.preview;
+}
+
 export async function submitReportToServer({
   type,
   title,
@@ -69,13 +88,25 @@ export async function verifyMatchAnswers(matchId, answers) {
     body: JSON.stringify({ answers }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
+  if (!res.ok && res.status !== 423) {
     throw new Error(data.error || `Verification failed (${res.status})`);
   }
   return data;
 }
 
-export function normalizeServerItem(serverItem, localFallback = {}) {
+export async function completeMatchRetrieval(matchId) {
+  const res = await fetch(`${API_BASE}/api/matches/${encodeURIComponent(matchId)}/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Could not complete retrieval (${res.status})`);
+  }
+  return data;
+}
+
+export function normalizeServerItem(serverItem, localPreviewUrl) {
   const extracted = serverItem.extracted || {};
   const tags = [
     extracted.category,
@@ -86,7 +117,7 @@ export function normalizeServerItem(serverItem, localFallback = {}) {
   ].filter(Boolean);
 
   const resolvedImageUrl =
-    localFallback.previewUrl ||
+    localPreviewUrl ||
     (serverItem.imageUrl
       ? serverItem.imageUrl.startsWith('http')
         ? serverItem.imageUrl
@@ -101,7 +132,6 @@ export function normalizeServerItem(serverItem, localFallback = {}) {
     location: serverItem.location,
     timestamp: serverItem.timestamp || new Date().toISOString(),
     imageUrl: resolvedImageUrl,
-    illustrationKey: localFallback.illustrationKey || undefined,
     tags: [...new Set(tags)].slice(0, 5),
     hiddenMarkerCount: extracted.hiddenMarkerCount || 0,
     extracted,
@@ -123,7 +153,12 @@ export function normalizeServerMatch(serverMatch) {
     spatialScore: serverMatch.spatialScore ?? 0,
     temporalScore: serverMatch.temporalScore ?? 0,
     reasoning: serverMatch.reasoning || 'Matched by Spatial-Temporal Matcher Agent.',
-    verified: serverMatch.status === 'VERIFIED',
+    verified: serverMatch.status === 'VERIFIED' || serverMatch.status === 'COMPLETED',
+    completed: serverMatch.status === 'COMPLETED',
+    retrievedAt: serverMatch.retrievedAt || null,
+    locked: serverMatch.status === 'LOCKED' || (serverMatch.failedAttempts || 0) >= 3,
+    failedAttempts: serverMatch.failedAttempts || 0,
+    attempts: serverMatch.attempts || 0,
     status: serverMatch.status || 'PENDING_VERIFICATION',
     questions: serverMatch.questions || [],
     recovery: serverMatch.recovery || null,

@@ -5,7 +5,6 @@ import { RecoveryFeedView } from './components/RecoveryFeedView';
 import { SubmitReportView } from './components/SubmitReportView';
 import { VerificationCenterView } from './components/VerificationCenterView';
 import { AgentReasoningDrawer } from './components/AgentReasoningDrawer';
-import { SAMPLE_TEST_PAIR } from './data/demoScenarios';
 import {
   fetchHealth,
   fetchServerState,
@@ -18,16 +17,16 @@ import {
 export function App() {
   const [activeTab, setActiveTab] = useState('feed'); // 'feed' | 'submit' | 'verify'
   const [serverState, setServerState] = useState({ items: [], matches: [], agentLogs: [] });
-  const [localFallbacks, setLocalFallbacks] = useState({});
+  const [localPreviews, setLocalPreviews] = useState({});
   const [backendStatus, setBackendStatus] = useState({ ok: false, hasApiKey: false });
   const [selectedMatchId, setSelectedMatchId] = useState(null);
   const [logsDrawerOpen, setLogsDrawerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [isSeedingSample, setIsSeedingSample] = useState(false);
+  const [lastSyncedLabel, setLastSyncedLabel] = useState('');
   const [activePipelineStage, setActivePipelineStage] = useState(null);
 
-  const syncFromServer = useCallback(async () => {
-    setIsSyncing(true);
+  const syncFromServer = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setIsSyncing(true);
     try {
       const [health, state] = await Promise.all([fetchHealth(), fetchServerState()]);
       setBackendStatus(health);
@@ -36,17 +35,23 @@ export function App() {
         matches: state.matches || [],
         agentLogs: state.agentLogs || [],
       });
+      setLastSyncedLabel(
+        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      );
     } catch {
       setBackendStatus({ ok: false, hasApiKey: false });
     } finally {
-      setIsSyncing(false);
+      if (!silent) setIsSyncing(false);
     }
   }, []);
 
+  // Initial load + real-time multi-user sync on window focus and 8s interval
   useEffect(() => {
     let active = true;
-    Promise.all([fetchHealth(), fetchServerState()])
-      .then(([health, state]) => {
+
+    const runSync = async () => {
+      try {
+        const [health, state] = await Promise.all([fetchHealth(), fetchServerState()]);
         if (!active) return;
         setBackendStatus(health);
         setServerState({
@@ -54,19 +59,40 @@ export function App() {
           matches: state.matches || [],
           agentLogs: state.agentLogs || [],
         });
-      })
-      .catch(() => {
+        setLastSyncedLabel(
+          new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        );
+      } catch {
         if (!active) return;
         setBackendStatus({ ok: false, hasApiKey: false });
-      });
+      }
+    };
+
+    runSync();
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        runSync();
+      }
+    }, 8000);
+
+    const handleFocus = () => runSync();
+    window.addEventListener('focus', handleFocus);
+
     return () => {
       active = false;
+      clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
     };
   }, []);
 
   const items = useMemo(
-    () => serverState.items.map((it) => normalizeServerItem(it, localFallbacks[it.id])),
-    [serverState.items, localFallbacks]
+    () => serverState.items.map((it) => normalizeServerItem(it, localPreviews[it.id])),
+    [serverState.items, localPreviews]
   );
 
   const matches = useMemo(
@@ -79,19 +105,23 @@ export function App() {
     [serverState.agentLogs]
   );
 
+  const handleSelectTab = useCallback((tabId) => {
+    if (tabId === 'verify') {
+      setSelectedMatchId(null);
+    }
+    setActiveTab(tabId);
+  }, []);
+
   const handleSubmitReport = useCallback(async (payload) => {
     setActivePipelineStage('vision');
     const stageTimer = setTimeout(() => setActivePipelineStage('spatial'), 1200);
 
     try {
       const res = await submitReportToServer(payload);
-      if (res.item?.id && (payload.previewUrl || payload.illustrationKey)) {
-        setLocalFallbacks((prev) => ({
+      if (res.item?.id && payload.previewUrl) {
+        setLocalPreviews((prev) => ({
           ...prev,
-          [res.item.id]: {
-            previewUrl: payload.previewUrl,
-            illustrationKey: payload.illustrationKey,
-          },
+          [res.item.id]: payload.previewUrl,
         }));
       }
       if (res.state) {
@@ -100,6 +130,13 @@ export function App() {
           matches: res.state.matches || [],
           agentLogs: res.state.agentLogs || [],
         });
+        setLastSyncedLabel(
+          new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        );
       }
       if (res.newMatches?.length > 0) {
         setSelectedMatchId(res.newMatches[0].id);
@@ -110,61 +147,6 @@ export function App() {
       setActivePipelineStage(null);
     }
   }, []);
-
-  const handleLoadSampleTestCase = useCallback(async () => {
-    if (isSeedingSample) return;
-    setIsSeedingSample(true);
-    setActivePipelineStage('vision');
-
-    try {
-      const lostTime = new Date(
-        Date.now() - SAMPLE_TEST_PAIR.lost.timestampOffsetMinutes * 60 * 1000
-      ).toISOString();
-      const lostRes = await submitReportToServer({
-        ...SAMPLE_TEST_PAIR.lost,
-        timestamp: lostTime,
-      });
-
-      if (lostRes.item?.id) {
-        setLocalFallbacks((prev) => ({
-          ...prev,
-          [lostRes.item.id]: { illustrationKey: SAMPLE_TEST_PAIR.lost.illustrationKey },
-        }));
-      }
-
-      setActivePipelineStage('spatial');
-      const foundTime = new Date(
-        Date.now() - SAMPLE_TEST_PAIR.found.timestampOffsetMinutes * 60 * 1000
-      ).toISOString();
-      const foundRes = await submitReportToServer({
-        ...SAMPLE_TEST_PAIR.found,
-        timestamp: foundTime,
-      });
-
-      if (foundRes.item?.id) {
-        setLocalFallbacks((prev) => ({
-          ...prev,
-          [foundRes.item.id]: { illustrationKey: SAMPLE_TEST_PAIR.found.illustrationKey },
-        }));
-      }
-
-      if (foundRes.state) {
-        setServerState({
-          items: foundRes.state.items || [],
-          matches: foundRes.state.matches || [],
-          agentLogs: foundRes.state.agentLogs || [],
-        });
-      }
-      if (foundRes.newMatches?.length > 0) {
-        setSelectedMatchId(foundRes.newMatches[0].id);
-      }
-    } catch (err) {
-      console.error('Sample test case submission failed:', err);
-    } finally {
-      setActivePipelineStage(null);
-      setIsSeedingSample(false);
-    }
-  }, [isSeedingSample]);
 
   const handleVerifyMatch = useCallback((matchId) => {
     setSelectedMatchId(matchId);
@@ -188,17 +170,34 @@ export function App() {
     }
   }, []);
 
-  const pendingMatchesCount = matches.filter((m) => !m.verified).length;
+  const handleCompleteRetrieval = useCallback((matchId, result) => {
+    if (result?.state) {
+      setServerState({
+        items: result.state.items || [],
+        matches: result.state.matches || [],
+        agentLogs: result.state.agentLogs || [],
+      });
+    }
+    if (matchId) {
+      setSelectedMatchId(matchId);
+    }
+  }, []);
+
+  const pendingMatchesCount = matches.filter((m) => !m.verified && !m.locked).length;
+  const unlockedPassesCount = matches.filter((m) => m.verified && !m.completed).length;
 
   return (
     <div className="min-h-screen bg-editorial-canvas flex flex-col">
       <Navbar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         pendingMatchesCount={pendingMatchesCount}
-        totalMatchesCount={matches.length}
+        unlockedPassesCount={unlockedPassesCount}
         logsCount={logs.length}
         onToggleLogsDrawer={() => setLogsDrawerOpen((v) => !v)}
+        onSyncNow={() => syncFromServer({ silent: false })}
+        isSyncing={isSyncing}
+        lastSyncedLabel={lastSyncedLabel}
         backendStatus={backendStatus}
       />
 
@@ -211,13 +210,11 @@ export function App() {
               matches={matches}
               logs={logs}
               activePipelineStage={activePipelineStage}
-              onSyncState={syncFromServer}
+              onSyncState={() => syncFromServer({ silent: false })}
               isSyncing={isSyncing}
               onGoToSubmit={() => setActiveTab('submit')}
               onVerifyMatch={handleVerifyMatch}
               onOpenLogsDrawer={() => setLogsDrawerOpen(true)}
-              onLoadSampleTestCase={handleLoadSampleTestCase}
-              isSeedingSample={isSeedingSample}
             />
           )}
 
@@ -230,12 +227,13 @@ export function App() {
 
           {activeTab === 'verify' && (
             <VerificationCenterView
-              key={`tab-verify-${selectedMatchId || 'default'}`}
+              key={`tab-verify-${selectedMatchId || 'overview'}`}
               matches={matches}
               items={items}
               selectedMatchId={selectedMatchId}
               onSelectMatch={setSelectedMatchId}
               onVerifyResult={handleVerifyResult}
+              onCompleteRetrieval={handleCompleteRetrieval}
               onBackToFeed={() => setActiveTab('feed')}
             />
           )}
