@@ -3,8 +3,10 @@
 @layer base {
   :root {
     --bg-canvas: #F8FAFC;
-    --brand-indigo: #312E81;
-    --brand-cyan: #0284C7;
+    --surface-card: #FFFFFF;
+    --border-subtle: #E2E8F0;
+    --accent-indigo: #1E1B4B;
+    --accent-sky: #0369A1;
     --agent-vision: #7C3AED;
     --agent-spatial: #F59E0B;
     --agent-verify: #10B981;
@@ -25,88 +27,44 @@
   }
 }
 
-/* Crisp warm alabaster canvas with subtle dot-grid pattern */
-.bg-alabaster-grid {
+/* Editorial Alabaster Canvas with subtle ambient Indigo-to-Sky top wash */
+.bg-editorial-canvas {
   background-color: #F8FAFC;
   background-image:
-    radial-gradient(circle at 12% 10%, rgba(49, 46, 129, 0.055), transparent 36%),
-    radial-gradient(circle at 88% 18%, rgba(2, 132, 199, 0.065), transparent 34%),
-    radial-gradient(rgba(49, 46, 129, 0.13) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(3, 105, 161, 0.065), transparent 70%),
+    radial-gradient(circle at 12% 18%, rgba(30, 27, 75, 0.04), transparent 40%);
 }
 
-/* Glassmorphic Beacon surface */
-.glass-beacon {
-  background: rgba(255, 255, 255, 0.80);
+/* Elevated pure white card with 1px crisp border */
+.editorial-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.04),
+    0 8px 24px -12px rgba(30, 27, 75, 0.06);
+}
+
+/* Translucent glass navbar / drawer surface */
+.editorial-glass {
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.88);
-  box-shadow:
-    0 10px 30px -10px rgba(49, 46, 129, 0.08),
-    0 2px 8px -2px rgba(15, 23, 42, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  border-color: #E2E8F0;
 }
 
-.glass-beacon-strong {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(203, 213, 225, 0.85);
-  box-shadow:
-    0 20px 50px -12px rgba(49, 46, 129, 0.16),
-    0 4px 16px -4px rgba(2, 132, 199, 0.08);
-}
-
-/* Brand gradient: Deep Indigo (#312E81) to Electric Cyan (#0284C7) */
+/* Brand gradient: Deep Indigo (#1E1B4B) to Sky (#0369A1) */
 .brand-gradient {
-  background: linear-gradient(135deg, #312E81 0%, #0284C7 100%);
-}
-
-.brand-gradient-soft {
-  background: linear-gradient(135deg, rgba(49, 46, 129, 0.08) 0%, rgba(2, 132, 199, 0.1) 100%);
+  background: linear-gradient(135deg, #1E1B4B 0%, #0369A1 100%);
 }
 
 .brand-gradient-text {
-  background: linear-gradient(135deg, #312E81 0%, #0284C7 100%);
+  background: linear-gradient(135deg, #1E1B4B 0%, #0369A1 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
-/* Radar sweep animation */
-@keyframes radar-sweep {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-radar-sweep {
-  animation: radar-sweep 4.8s linear infinite;
-}
-
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.85);
-    opacity: 0.7;
-  }
-  70% {
-    transform: scale(1.75);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.75);
-    opacity: 0;
-  }
-}
-
-.animate-pulse-ring {
-  animation: pulse-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-/* Custom sleek scrollbars */
+/* Custom thin scrollbars */
 .thin-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;

@@ -22,6 +22,8 @@ build/
 
 uploads/*
 **/uploads/*
+server/uploads/
+server/data.json
 !uploads/.gitkeep
 !**/uploads/.gitkeep
 

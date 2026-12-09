@@ -25,8 +25,8 @@ export async function submitReportToServer({
 }) {
   const formData = new FormData();
   formData.append('type', type.toUpperCase());
-  formData.append('title', title);
-  formData.append('description', description);
+  if (title) formData.append('title', title);
+  if (description) formData.append('description', description);
   formData.append('location', location);
   formData.append('timestamp', timestamp || new Date().toISOString());
   if (privateNote) formData.append('privateNote', privateNote);
@@ -75,87 +75,75 @@ export async function verifyMatchAnswers(matchId, answers) {
   return data;
 }
 
-/**
- * Normalizes a server item into the UI item shape.
- */
-export function normalizeServerItem(serverItem, localPreviewUrl) {
+export function normalizeServerItem(serverItem, localFallback = {}) {
   const extracted = serverItem.extracted || {};
   const tags = [
     extracted.category,
     extracted.brand,
     extracted.primaryColor,
+    extracted.material,
     ...(extracted.visibleFeatures || []).slice(0, 2),
   ].filter(Boolean);
 
+  const resolvedImageUrl =
+    localFallback.previewUrl ||
+    (serverItem.imageUrl
+      ? serverItem.imageUrl.startsWith('http')
+        ? serverItem.imageUrl
+        : `${API_BASE}${serverItem.imageUrl}`
+      : undefined);
+
   return {
     id: serverItem.id,
-    isLive: true,
     type: (serverItem.type || 'LOST').toLowerCase(),
     title: serverItem.title,
     description: serverItem.description,
     location: serverItem.location,
-    subLocation: serverItem.status === 'RECOVERED' ? 'Recovered' : 'Live AI Beacon',
     timestamp: serverItem.timestamp || new Date().toISOString(),
-    imageUrl: localPreviewUrl || undefined,
-    tags: tags.length ? tags : [serverItem.type || 'LIVE'],
-    hiddenDetails:
-      (extracted.hiddenSecurityMarkers || []).join(', ') || serverItem.privateNote || '',
+    imageUrl: resolvedImageUrl,
+    illustrationKey: localFallback.illustrationKey || undefined,
+    tags: [...new Set(tags)].slice(0, 5),
+    hiddenMarkerCount: extracted.hiddenMarkerCount || 0,
     extracted,
     status: serverItem.status || 'OPEN',
-    radarOffset: {
-      dAngle: ((serverItem.id?.charCodeAt(serverItem.id.length - 1) || 5) % 13) - 6,
-      dRadius: ((serverItem.id?.charCodeAt(serverItem.id.length - 2) || 4) % 9) - 4,
-    },
   };
 }
 
-/**
- * Normalizes a server match into the UI match shape.
- */
 export function normalizeServerMatch(serverMatch) {
   return {
     id: serverMatch.id,
-    isLive: true,
     lostId: serverMatch.lostItemId,
     foundId: serverMatch.foundItemId,
+    lostTitle: serverMatch.lostTitle,
+    foundTitle: serverMatch.foundTitle,
+    location: serverMatch.location,
     overallScore: serverMatch.confidence ?? 0,
     visionScore: serverMatch.visualScore ?? 0,
+    semanticScore: serverMatch.semanticScore,
     spatialScore: serverMatch.spatialScore ?? 0,
     temporalScore: serverMatch.temporalScore ?? 0,
-    spatialReasoning: serverMatch.reasoning || 'Matched by Spatial-Temporal Matcher Agent.',
+    reasoning: serverMatch.reasoning || 'Matched by Spatial-Temporal Matcher Agent.',
     verified: serverMatch.status === 'VERIFIED',
-    status: serverMatch.status,
+    status: serverMatch.status || 'PENDING_VERIFICATION',
     questions: serverMatch.questions || [],
-    pickupDetails: serverMatch.recovery
-      ? {
-          desk: serverMatch.recovery.pickupPoint,
-          locker: 'Verified Campus Handoff',
-          coordinates: serverMatch.recovery.instructions,
-          handoffPin: serverMatch.recovery.releasePin,
-          hours: 'Ready for immediate pickup',
-        }
-      : null,
+    recovery: serverMatch.recovery || null,
   };
 }
 
-/**
- * Normalizes a server agentLog entry into the UI log shape.
- */
 export function normalizeServerLog(serverLog) {
-  const colorToAgent = {
+  const agentName = serverLog.agent || 'Vision & Intake Agent';
+  const colorToId = {
     violet: 'vision',
     amber: 'spatial',
-    emerald: 'verification',
+    emerald: agentName.toLowerCase().includes('coordinator') ? 'coordinator' : 'verifier',
   };
 
   return {
     id: serverLog.id,
-    isLive: true,
-    agent: colorToAgent[serverLog.color] || 'vision',
-    agentLabel: serverLog.agent,
-    time: serverLog.timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-    title: serverLog.agent || 'Agent Event',
-    detail: serverLog.message,
-    metric: 'LIVE AI',
+    agentId: colorToId[serverLog.color] || 'vision',
+    agentName,
+    color: serverLog.color || 'violet',
+    message: serverLog.message,
+    timestamp: serverLog.timestamp || '',
   };
 }
