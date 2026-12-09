@@ -48,7 +48,8 @@ const EXT_BY_MIME = {
  * @returns {import("express").Express}
  */
 export function createApp({
-  dataPath = DEFAULT_DATA_PATH,
+  dataFile,
+  dataPath = dataFile || DEFAULT_DATA_PATH,
   uploadsDir = DEFAULT_UPLOADS_DIR,
   clientDistDir = DEFAULT_CLIENT_DIST,
   agents = {},

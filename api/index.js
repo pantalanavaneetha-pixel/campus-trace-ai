@@ -5,7 +5,7 @@ const isVercel = Boolean(process.env.VERCEL);
 const app = createApp(
   isVercel
     ? {
-        dataPath: "/tmp/campustrace-data.json",
+        dataFile: "/tmp/campustrace-data.json",
         uploadsDir: "/tmp/campustrace-uploads",
         clientDistDir: null,
       }
